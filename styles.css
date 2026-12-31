@@ -276,3 +276,9 @@ body.stamped .stamp { animation: stamp .5s ease-out; }
 .stats #funds { min-width: 6.5em; text-align: right; }
 .stats #acc7 { min-width: 8.2em; }
 .stats #rank { min-width: 5.5em; }
+
+.dialog.wide { max-width: 720px; max-height: 86vh; overflow: auto; }
+.dialog h3 { margin: 14px 0 4px; font-size: 1rem; color: var(--pine-d); }
+.dialog .vals { margin: 6px 0; }
+.trend { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; font-size: .88rem; }
+.trend .chip { padding: 2px 8px; }

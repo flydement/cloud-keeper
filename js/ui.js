@@ -231,7 +231,7 @@
   function ensureDraft(state) {
     const target = state.day + 1;
     if (!ui.draft || ui.draft.target !== target) {
-      ui.draft = { target, phenomenon: '', tmax: '', tmin: '', wind: -1, hazards: [], cloudSea: false, advice: true };
+      ui.draft = { target, phenomenon: '', tmax: '', tmin: '', wind: -1, hazards: [], cloudSea: false, advice: true, trend: [null, null] };
     }
     if (!ui.warn.target || ui.warn.target <= state.day) ui.warn.target = state.day + 1;
     return ui.draft;
@@ -268,6 +268,11 @@
     }
     if (state.zhou && state.zhou.day === target) left += '<div class="card"><div class="card-h"><b>周工的经验判断</b><span>约八成准</span></div><p class="tip">' + esc(state.zhou.text) + '</p></div>';
     else if (state.day >= 7) left += '<div class="card"><div class="card-h"><b>请教周工</b><span>每周 1 次 · 不占时段</span></div><p class="muted">退休老站长只讲趋势，不给具体数字。</p><button data-action="zhou" ' + (state.zhouWeek === Math.floor(state.day / 7) ? 'disabled' : '') + '>打电话问问周工</button></div>';
+    if (state.reference && state.reference.day === target) {
+      const rf = state.reference;
+      left = '<div class="card"><div class="card-h"><b>小雅的参考预报</b><span>带误差，可对照</span></div><p>' + rf.phenomenon + ' ' + rf.tmin + '～' + rf.tmax + '℃ · ' + C.WIND_BUCKETS[rf.wind] + (rf.hazards.length ? ' · ⚠ ' + rf.hazards.map(hz).join('、') : '') + '</p>' +
+        (state.forecasts[target] ? '' : '<button data-action="adoptRef">填入预报单</button>') + '</div>' + left;
+    }
     if (G.commsDown(state)) left = '<div class="card alert">通信中断：今天发不出预报和预警。卫星电话可以解决。</div>' + left;
     const tips = state.tips.map((id) => id === 'oldMap' ? '周工老笔记：冷锋过后转晴无风，夜半必霜。' : (C.LOCAL_TIPS.find((t) => t.id === id) || {}).text).filter(Boolean);
     if (tips.length) left += '<div class="card"><div class="card-h"><b>本地经验</b></div>' + tips.map((t) => '<p class="tip">' + esc(t) + '</p>').join('') + '</div>';
@@ -286,6 +291,11 @@
       right += '<label class="lbl">风力</label><div class="chips">' + C.WIND_BUCKETS.map((b, i) => '<button class="chip ' + (dr.wind === i ? 'on' : '') + '" data-action="draft" data-k="wind" data-v="' + i + '">' + b + '</button>').join('') + '</div>';
       right += '<label class="lbl">灾害预警（报对加分，漏报重罚，空报扣分；暴雨/寒潮/台风权重 ×2）</label><div class="chips">' + C.HAZARDS.map((h) => '<button class="chip warn ' + (dr.hazards.indexOf(h.id) >= 0 ? 'on' : '') + '" data-action="draftHz" data-v="' + h.id + '">' + h.name + '</button>').join('') + '</div>';
       if (state.clients.scenic.status === 'active') right += '<label class="check"><input type="checkbox" data-draft="cloudSea" ' + (dr.cloudSea ? 'checked' : '') + '> 专项：明晨云海（景区）</label>';
+      right += '<label class="lbl">3 天趋势（可选，婚庆和景区看重周末趋势）</label><div class="row">' + [0, 1].map((i) => {
+        const day = target + 1 + i;
+        const tag = U.dateLabel(day) + (U.isWeekend(day) ? '（周末）' : '');
+        return '<span class="trend">' + tag + ' ' + [[true, '有雨'], [false, '无雨']].map((o) => '<button class="chip ' + (dr.trend[i] === o[0] ? 'on' : '') + '" data-action="trend" data-i="' + i + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</span>';
+      }).join('') + '</div>';
       right += '<label class="check"><input type="checkbox" data-draft="advice" ' + (dr.advice ? 'checked' : '') + '> 附一句农事/出行建议</label>';
       right += '<button class="primary big" data-action="publish">盖章发布</button></div>';
     }
@@ -320,7 +330,8 @@
 
   // ---------------- 客户 ----------------
   function renderClients(state) {
-    let html = '<div class="grid2">';
+    let html = G.roadBlocked(state) ? '<div class="card alert">山路塌方中，暂时不能上门服务。</div>' : '';
+    html += '<div class="grid2">';
     C.CLIENTS.forEach((c) => {
       const cs = state.clients[c.id];
       const st = { none: '尚未合作', offered: '洽谈中', declined: '再考虑中', active: '合作中', lost: '已流失' }[cs.status];
@@ -344,7 +355,8 @@
 
   // ---------------- 站务 ----------------
   function renderStation(state) {
-    let html = G.outageToday(state) ? '<div class="card alert">市电中断中：' + (state.upgrades.generator ? '发电机供电' : '自动站停摆') + ' · ' + (state.upgrades.satPhone ? '卫星电话可用' : '通信中断') + '</div>' : '';
+    let html = G.roadBlocked(state) ? '<div class="card alert">山路塌方中：师傅、补给和上门服务都过不去。</div>' : '';
+    html += G.outageToday(state) ? '<div class="card alert">市电中断中：' + (state.upgrades.generator ? '发电机供电' : '自动站停摆') + ' · ' + (state.upgrades.satPhone ? '卫星电话可用' : '通信中断') + '</div>' : '';
     html += '<div class="card"><div class="card-h"><b>今日时段安排</b><span>每个时段可做 1 件需要花时间的事</span></div><div class="row">' +
       C.PHASES.map((p, i) => '<span class="pill ' + (state.slots[i] ? 'used' : '') + (G.phaseIdx(state.minute) === i ? ' now' : '') + '">' + p.name + '：' + esc(state.slots[i] || '空闲') + '</span>').join('') + '</div></div>';
     html += '<div class="card"><div class="card-h"><b>仪器</b><button data-action="inspect">巡检全部（占用时段）</button></div><table class="inst"><tr><th>仪器</th><th>状态</th><th>校准</th><th>操作</th></tr>';
@@ -369,6 +381,13 @@
         '<label class="check"><input type="checkbox" data-delegate="' + k[0] + '" ' + (a.delegate[k[0]] ? 'checked' : '') + '> ' + k[1] + '</label>').join('') + '</div>' +
       '<button data-action="leave" ' + (away ? 'disabled' : '') + '>放他下山休两天</button></div>';
 
+    html += '<div class="card"><div class="card-h"><b>招聘</b><span>月底随工资结算</span></div><div class="grid3">' + C.STAFF.map((d) => {
+      const cur = state.staff && state.staff[d.role];
+      const mine = cur && cur.id === d.id;
+      const lock = d.needRank && state.rank < d.needRank ? '需' + C.RANKS[d.needRank - 1].name : d.fromDay && state.day < d.fromDay ? '第 ' + (d.fromDay + 1) + ' 天后' : '';
+      return '<div class="up ' + (mine ? 'built' : '') + '"><b>' + d.roleName + ' · ' + d.name + '</b><span>月薪 ' + U.money(d.salary) + '</span><p>' + d.desc + '</p>' +
+        (mine ? '<button class="ghost" data-action="dismiss" data-role="' + d.role + '">解聘</button>' : lock ? '<span class="pill">' + lock + '</span>' : '<button data-action="hire" data-staff="' + d.id + '">聘用</button>') + '</div>';
+    }).join('') + '</div></div>';
     const rk = C.RANKS[state.rank - 1], nx = C.RANKS[state.rank];
     const w30 = G.windowStats(state, 30);
     html += '<div class="card"><div class="card-h"><b>站级 · ' + rk.name + '</b></div>' + (nx ? '<p>下一级：' + nx.name + '<br>要求：' + nx.req + '</p>' : '') +
@@ -379,7 +398,7 @@
       (state.upgrades[u.id] !== undefined ? '<span class="pill good">已建成</span>' : u.mvp ? (u.needRank && state.rank < u.needRank ? '<span class="pill">需' + C.RANKS[u.needRank - 1].name + '</span>' : '<button data-action="upgrade" data-up="' + u.id + '">建设</button>') : '<span class="pill">后续版本</span>') + '</div>').join('') + '</div></div>';
 
     const L = state.ledger;
-    const names = { balloon: '探空气球', calibration: '校准耗材', repair: '维修', equipment: '设备购置', upgrade: '升级建设', wages: '工资', power: '电费', supply: '上山补给', maintenance: '维护', county: '县局经费', award: '表彰奖励' };
+    const names = { balloon: '探空气球', calibration: '校准耗材', repair: '维修', equipment: '设备购置', upgrade: '升级建设', wages: '工资', power: '电费', supply: '上山补给', maintenance: '维护', county: '县局经费', award: '表彰奖励', staff: '员工工资', reports: '报告与数据证明', classroom: '研学接待' };
     const line = (o) => Object.keys(o).map((k) => '<li>' + (names[k] || (k.indexOf('client_') === 0 ? C.CLIENTS.find((c) => 'client_' + c.id === k).name : k)) + ' ' + U.money(o[k]) + '</li>').join('') || '<li class="muted">暂无</li>';
     html += '<div class="grid2"><div class="card"><div class="card-h"><b>本月账本</b><span>资金 ' + U.money(state.funds) + '</span></div><div class="grid2"><div><p class="lbl">收入</p><ul>' + line(L.income) + '</ul></div><div><p class="lbl">支出</p><ul>' + line(L.expense) + '</ul></div></div><p class="muted">月底结算：县局经费 ¥4,000 × 考核系数、客户服务费、工资 ' + U.money(a.salary) + '、电费、补给、维护。</p></div>';
     html += '<div class="card"><div class="card-h"><b>设置与存档</b></div><label class="check"><input type="checkbox" data-setting="autoPause" ' + (state.autoPause ? 'checked' : '') + '> 观测、发布等关键节点自动暂停</label>' +
@@ -450,6 +469,25 @@
     if (b) b.focus();
   }
 
+  function renderHelp(open) {
+    const box = document.getElementById('help');
+    if (!open) { box.hidden = true; return; }
+    box.hidden = false;
+    const hzRows = C.HAZARDS.map((h) => '<tr><td>' + h.name + '</td><td>+' + 25 * h.w + '</td><td>−' + 30 * h.w + '</td><td>−' + 15 * h.w + '</td></tr>').join('');
+    box.innerHTML = '<div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="htitle" tabindex="-1"><h2 id="htitle">守站手册</h2>' +
+      '<h3>一天怎么过</h3><p>07、14、20 时记录观测（2 小时内算及时）→ 看天气图 → 20:30 前发布明天预报 → 次日 20:30 揭晓。每个时段只能做一件耗时的事：校准、巡检、辅助判断、上门服务。</p>' +
+      '<h3>预报怎么计分</h3><table class="vals"><tr><th>项目</th><th>命中</th><th>偏一点</th><th>错</th></tr><tr><td>天气现象</td><td>+40</td><td>+15</td><td>0</td></tr><tr><td>气温（≤2℃ / ≤4℃）</td><td>+20</td><td>+10</td><td>0</td></tr><tr><td>风力</td><td>+15</td><td>+5</td><td>0</td></tr></table>' +
+      '<table class="vals"><tr><th>预警</th><th>报对</th><th>漏报</th><th>空报</th></tr>' + hzRows + '</table>' +
+      '<h3>看天气图</h3><p>低压靠近：气压降、湿度升，多半下雨。冷锋过境：一阵风雨，转北风降温，之后转晴，春秋夜里易打霜。高压控制：晴、风小。台风：大风暴雨。图上 24 小时移动距离有比例尺，自己估到站时间。</p>' +
+      '<h3>仪器会骗人</h3><p>读数连续不变可能卡死；和县城站推算值差太多可能偏了；超期不校准会慢慢漂移。巡检能确认故障。</p>' +
+      '<h3>钱从哪来</h3><p>县局经费 ¥4,000 × 考核系数（0.7—1.3）+ 客户服务费 + 月报 + 奖励。支出：工资、电费、补给、维护、气球。</p>' +
+      '<p class="muted">快捷键：空格暂停/继续，1/2/4 调速，Q/E 切换面板，H 打开本手册。</p>' +
+      '<div class="choices"><button class="primary" data-action="closeHelp">知道了</button></div></div>';
+    const dlg = box.querySelector('.dialog');
+    dlg.focus({ preventScroll: true });
+    dlg.scrollTop = 0;
+  }
+
   function toast(text, bad) {
     if (!text) return;
     const t = document.getElementById('toast');
@@ -460,5 +498,5 @@
     setTimeout(() => n.remove(), 3600);
   }
 
-  CK.ui = { ui, renderTop, renderSide, renderTab, renderModal, toast, ensureDraft, esc };
+  CK.ui = { ui, renderTop, renderSide, renderTab, renderModal, renderHelp, toast, ensureDraft, esc };
 })(globalThis.CK = globalThis.CK || {});

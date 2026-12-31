@@ -1,7 +1,7 @@
 /* 守云人 · 离线缓存：先用网络，失败再用缓存，更新后不会卡在旧版本 */
-const CACHE = 'shouyunren-v3';
+const CACHE = 'shouyunren-v4';
 const FILES = ['./', './index.html', './styles.css', './manifest.webmanifest', './assets/favicon.svg',
-  './js/config.js', './js/util.js', './js/weather.js', './js/observe.js', './js/forecast.js', './js/game.js',
+  './js/config.js', './js/util.js', './js/weather.js', './js/observe.js', './js/forecast.js', './js/game.js', './js/extras.js',
   './js/scene.js', './js/ui.js', './js/audio.js', './js/main.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

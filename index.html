@@ -25,7 +25,7 @@
         <li>每天 07、14、20 时在<b>观测场</b>记录读数</li>
         <li>看<b>天气图</b>上的低压、高压、冷锋往哪走</li>
         <li>20:30 前在<b>预报台</b>盖章发布明天的预报，次日同一时刻揭晓</li>
-        <li>空格暂停/继续，1/2/4 调速，Q/E 切换面板</li>
+        <li>空格暂停/继续，1/2/4 调速，Q/E 切换面板，H 看守站手册</li>
       </ul>
       <p class="disclaimer">本作天气为游戏化简化模型，不构成现实气象预报或防灾指导。</p>
     </div>
@@ -42,6 +42,7 @@
         <button data-speed="4">4x</button>
         <button data-action="skip" title="跳到下一个时间节点">⏭</button>
         <button data-action="sound" title="环境音">🔈</button>
+        <button data-action="help" title="守站手册（H）">?</button>
       </div>
       <div class="stats"><span id="funds"></span><span id="rep"></span><span id="rank"></span><span id="acc7"></span></div>
     </header>
@@ -70,6 +71,7 @@
   </div>
 
   <div id="modal" class="modal" hidden></div>
+  <div id="help" class="modal" hidden></div>
   <div id="toast" class="toasts" aria-live="polite"></div>
 
   <script src="./js/config.js"></script>
@@ -78,6 +80,7 @@
   <script src="./js/observe.js"></script>
   <script src="./js/forecast.js"></script>
   <script src="./js/game.js"></script>
+  <script src="./js/extras.js"></script>
   <script src="./js/scene.js"></script>
   <script src="./js/ui.js"></script>
   <script src="./js/audio.js"></script>

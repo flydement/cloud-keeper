@@ -5,7 +5,7 @@
   const SAVE_KEY = 'shouyunren.save.v1';
 
   let state = null, world = null;
-  let lastT = 0, renderKey = '', balloonAt = 0;
+  let lastT = 0, renderKey = '', balloonAt = 0, helpOpen = false;
 
   function start(s) {
     state = s;
@@ -60,7 +60,7 @@
     const dt = lastT ? Math.min(0.25, (t - lastT) / 1000) : 0;
     lastT = t;
     if (state) {
-      if (!state.paused && !state.modals.length) {
+      if (!state.paused && !state.modals.length && !helpOpen) {
         G.advance(state, world, dt * C.SPEED_MIN_PER_SEC[state.speed]);
       }
       if (state.needsSave) save(true);
@@ -96,6 +96,20 @@
       }
       case 'assist': act(G.assistJudgment(state, world)); break;
       case 'zhou': act(G.askZhou(state, world)); break;
+      case 'adoptRef': {
+        const rf = state.reference;
+        Object.assign(d, { phenomenon: rf.phenomenon, tmax: rf.tmax, tmin: rf.tmin, wind: rf.wind, hazards: rf.hazards.slice() });
+        renderAll(true); break;
+      }
+      case 'trend': {
+        const i = Number(b.dataset.i), v = b.dataset.v === 'true';
+        d.trend[i] = d.trend[i] === v ? null : v;
+        renderAll(true); break;
+      }
+      case 'hire': act(G.hire(state, b.dataset.staff)); break;
+      case 'dismiss': if (confirm('确定解聘？')) act(G.dismiss(state, b.dataset.role)); break;
+      case 'help': helpOpen = true; UI.renderHelp(true); break;
+      case 'closeHelp': helpOpen = false; UI.renderHelp(false); break;
       case 'sound': CK.audio.toggle(); b.textContent = CK.audio.on ? '🔊' : '🔈'; break;
       case 'draft':
         d[b.dataset.k] = b.dataset.k === 'wind' ? Number(b.dataset.v) : b.dataset.v;
@@ -107,7 +121,7 @@
       }
       case 'publish': {
         if (d.tmax === '' || d.tmin === '') { UI.toast('请填写最高、最低气温', true); break; }
-        const r = act(G.publishForecast(state, { phenomenon: d.phenomenon, tmax: Number(d.tmax), tmin: Number(d.tmin), wind: d.wind, hazards: d.hazards, cloudSea: d.cloudSea, advice: d.advice }));
+        const r = act(G.publishForecast(state, { phenomenon: d.phenomenon, tmax: Number(d.tmax), tmin: Number(d.tmin), wind: d.wind, hazards: d.hazards, cloudSea: d.cloudSea, advice: d.advice, trend: d.trend }));
         if (r.ok) document.body.classList.add('stamped'), setTimeout(() => document.body.classList.remove('stamped'), 700);
         break;
       }
@@ -165,6 +179,8 @@
   function onKey(e) {
     if (!state || document.getElementById('app').hidden) return;
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key === 'h' || e.key === 'H') { helpOpen = !helpOpen; UI.renderHelp(helpOpen); return; }
+    if (e.key === 'Escape' && helpOpen) { helpOpen = false; UI.renderHelp(false); return; }
     if (e.code === 'Space') { e.preventDefault(); G.setRunning(state, state.paused); renderAll(true); }
     if (['Digit1', 'Digit2', 'Digit4'].indexOf(e.code) >= 0) { state.speed = Number(e.code.slice(-1)); G.setRunning(state, true); renderAll(true); }
     const tabs = ['obs', 'map', 'forecast', 'clients', 'station', 'archive'];

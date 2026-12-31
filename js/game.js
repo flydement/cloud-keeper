@@ -12,6 +12,9 @@
   const CLIENT_CARES = {};
   C.CLIENTS.forEach((c) => { CLIENT_CARES[c.id] = c.cares; });
   const YEAR_DAYS = 360;
+  // 扩展模块（员工、道路、随机事件等）通过钩子接入
+  const hooks = { morning: [], checkpoint: [], verify: [], endOfDay: [], monthly: [], fx: {}, newGame: [] };
+  function runHooks(name) { const args = Array.prototype.slice.call(arguments, 1); hooks[name].forEach((f) => f.apply(null, args)); }
 
   // ---------------- 创建 ----------------
   function newGame(seed) {
@@ -34,6 +37,11 @@
       stats: { balloons: 0, warningsHit: 0, warningsFalse: 0, majorWarned: 0, majorMissed: 0 },
       seenTabs: {},
     };
+  }
+  function newGameWithHooks(seed) {
+    const s = newGame(seed);
+    runHooks('newGame', s);
+    return s;
   }
 
   function emptyClientStats() {
@@ -85,6 +93,8 @@
     msg(state, '风雨打断了山上的电线，市电中断。' + notes.join('；') + '。', 'warn', '站务');
   }
 
+  function roadBlocked(state) { return (state.roadBlockedUntil === undefined ? -1 : state.roadBlockedUntil) >= state.day; }
+
   function activeClients(state) { return C.CLIENTS.filter((c) => state.clients[c.id].status === 'active'); }
   function pushModal(state, m) { state.modals.push(m); }
   function nodeByKey(k) { return C.OBS_NODES.find((n) => n.key === k); }
@@ -129,6 +139,7 @@
       case 1440: closeNode(state, 'o20'); endOfDay(state, world); break;
       default: break;
     }
+    runHooks('checkpoint', state, world, cp);
   }
 
   // ---------------- 06:30 ----------------
@@ -154,6 +165,7 @@
       msg(state, '周五了：今晚发布的是周六预报，婚庆和景区都在等。', 'tip', '小陆');
     }
     startOutage(state, world, d);
+    runHooks('morning', state, world, d);
     // 客户签约机会
     C.CLIENTS.forEach((c) => {
       const cs = state.clients[c.id];
@@ -373,6 +385,7 @@
   function repairHire(state, id) {
     const inst = state.instruments[id];
     if (!inst || inst.health === 'ok') return fail('这台仪器不需要维修');
+    if (roadBlocked(state)) return fail('山路断了，师傅上不来');
     if (state.funds < 300) return fail('资金不足');
     addExpense(state, 'repair', 300);
     O.repair(inst, state.day);
@@ -430,7 +443,7 @@
     if (!s.ok) return s;
     const target = state.day + 1;
     const balloon = state.day * 24 + 24 - state.lastBalloonH <= 30;
-    const spread = (balloon ? 4 : 7) * (state.upgrades.satellite !== undefined ? 0.7 : 1);
+    const spread = (balloon ? 4 : 7) * (state.upgrades.satellite !== undefined ? 0.7 : 1) * (state.upgrades.midStation ? 0.85 : 1) * (state.flags.expert ? 0.85 : 1);
     const ampNoise = state.upgrades.radar !== undefined ? 0.1 : 0.2;
     state.assist = { day: target, spread, balloon, data: W.ensemble(world, target, { spread, ampNoise }) };
     state.flags.assist = true;
@@ -490,6 +503,13 @@
     c.late = state.minute > 1230;
     state.forecasts[target] = c;
     state.flags.published = true;
+    if (Array.isArray(card.trend)) {
+      state.trends = state.trends || {};
+      card.trend.forEach((v, i) => {
+        const day = target + 1 + i;
+        if ((v === true || v === false) && !state.trends[day]) state.trends[day] = { rain: v, issued: state.day };
+      });
+    }
     if (state.minute >= 1230) autoResume(state);
     if (c.hazards.length) {
       activeClients(state).forEach((cl) => {
@@ -555,6 +575,7 @@
     clientsDaily(state, d, card, act, hz);
     verifyWarnings(state, d, act);
     if (act.hazards.some((h) => F.hazardWeight(h) > 1)) scheduleReview(state, d, act, hz);
+    runHooks('verify', state, world, d, act, card);
   }
 
   function changeTrust(state, id, v) {
@@ -706,6 +727,7 @@
       if (a.awayUntil === d) msg(state, '小陆明天回站。', 'staff', '小陆');
     }
 
+    runHooks('endOfDay', state, world, d, sum);
     // 周、月结算
     if (U.weekday(d) === 6) weeklyAssessment(state);
     if ((d + 1) % C.START.daysPerMonth === 0) monthlySettlement(state);
@@ -809,7 +831,8 @@
     });
     if (state.assistant.hired) addExpense(state, 'wages', state.assistant.salary);
     addExpense(state, 'power', 300 + (state.upgrades.autoStation ? 100 : 0));
-    addExpense(state, 'supply', 600);
+    addExpense(state, 'supply', state.staffSupplyDiscount ? 600 - state.staffSupplyDiscount : 600);
+    runHooks('monthly', state);
     addExpense(state, 'maintenance', 300);
 
     // 续约与流失
@@ -894,6 +917,7 @@
     if (!cs || cs.status !== 'active') return fail('还没有签约');
     const wk = Math.floor(state.day / 7);
     if (cs.visitedWeek === wk) return fail('本周已经上门过了');
+    if (roadBlocked(state)) return fail('山路断了，下不了山');
     const s = useSlot(state, '上门服务：' + c.name, 1);
     if (!s.ok) return s;
     cs.visitedWeek = wk;
@@ -976,7 +1000,9 @@
         break;
       case 'apologize': changeTrust(state, c.id, 3); addRep(state, -0.5); break;
       case 'shrug': changeTrust(state, c.id, -3); break;
-      default: break;
+      default:
+        if (hooks.fx[ch.fx]) r = hooks.fx[ch.fx](state, world, m, ch) || r;
+        break;
     }
     return r;
   }
@@ -1040,10 +1066,11 @@
   }
 
   CK.game = {
-    CHECKPOINTS, CLIENT_CARES, newGame, advance, skipToNext, setRunning, hourNow, phaseIdx, repLevel, activeClients,
+    hooks, api: { msg, addIncome, addExpense, addRep, pushModal, useSlot, useSlotAt, changeTrust, ok, fail, repLevel, activeClients, windowStats, assistantAvailable },
+    CHECKPOINTS, CLIENT_CARES, newGame: newGameWithHooks, advance, skipToNext, setRunning, hourNow, phaseIdx, repLevel, activeClients,
     recordObs, launchBalloon, calibrate, inspect, repairHire, repairCounty, repairSelf, buyInstrument, buyUpgrade,
     assistJudgment, publishForecast, sendWarning, visitClient, setDelegate, giveLeave, resolveModal,
-    tutorialTasks, windowStats, askZhou, yearReport, outageToday, powerDown, commsDown, YEAR_DAYS, clientMetric, describeCard, healthName, assistantAvailable, nodeOpen, balloonWindow,
+    tutorialTasks, windowStats, askZhou, roadBlocked, yearReport, outageToday, powerDown, commsDown, YEAR_DAYS, clientMetric, describeCard, healthName, assistantAvailable, nodeOpen, balloonWindow,
     serialize, deserialize, validateCard, migrate,
   };
 })(globalThis.CK = globalThis.CK || {});

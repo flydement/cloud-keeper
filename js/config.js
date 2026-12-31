@@ -57,6 +57,9 @@
     { id: 'generator', name: '备用发电机', price: 5000, desc: '断电时自动站和上报照常工作', mvp: true },
     { id: 'satPhone', name: '卫星电话', price: 3500, desc: '通信中断时仍能发预报和预警', mvp: true },
     { id: 'fieldBrace', name: '观测场加固', price: 4000, desc: '台风、大风损毁仪器的概率 −60%', mvp: true },
+    { id: 'roadGuard', name: '山路护坡', price: 3000, desc: '暴雨、台风后山路塌方的概率 −70%', mvp: true },
+    { id: 'midStation', name: '山腰自动站', price: 15000, desc: '新增观测点，辅助判断更集中；区域中心的条件之一', mvp: true, needRank: 2 },
+    { id: 'classroom', name: '气象科普教室', price: 20000, desc: '接待研学团，每次 ¥800；每月口碑 +1', mvp: true },
   ];
 
   const PHENOMENA = ['晴', '多云', '阴', '小雨', '中到大雨', '暴雨', '雷阵雨', '台风外围'];
@@ -166,7 +169,14 @@
     { level: 1, name: '三级艰苦站', req: '开局' },
     { level: 2, name: '二级气象站', req: '月数据完整率 ≥90%、客户 ≥3' },
     { level: 3, name: '一级气象站', req: '年度准确率 ≥75%、完成 2 次重大过程预警' },
-    { level: 4, name: '区域气象中心', req: '下设 2 个自动站、年度评比前列' },
+    { level: 4, name: '区域气象中心', req: '自动站 + 山腰自动站、近 4 周考核均分 ≥80%' },
+  ];
+
+  // 可招聘员工（设计文档 8.1）
+  const STAFF = [
+    { id: 'xiaoya', role: 'forecaster', roleName: '预报员', name: '小雅', salary: 6000, needRank: 2, desc: '每天 17:00 交一份参考预报，带误差，经验越多越准' },
+    { id: 'ayong', role: 'maint', roleName: '设备维护员', name: '阿勇', salary: 4500, fromDay: 14, desc: '每天早上自动巡检，自动校准一台快到期的仪器，能修好大多数旧仪器' },
+    { id: 'laoma', role: 'logistics', roleName: '后勤司机', name: '老马', salary: 3000, desc: '自己跑运输，补给费每月省 ¥300；山路塌方 1 天就能清通' },
   ];
 
   const REP_LEVELS = [0, 10, 25, 45, 70, 100];
@@ -209,7 +219,7 @@
 
   CK.config = {
     START, SPEED_MIN_PER_SEC, PHASES, OBS_NODES, BALLOON, VARS, INSTRUMENTS, UPGRADES,
-    PHENOMENA, PHENO_NEIGHBORS, RAINY, WIND_BUCKETS, HAZARDS, CLIENTS, RANKS, REP_LEVELS,
+    STAFF, PHENOMENA, PHENO_NEIGHBORS, RAINY, WIND_BUCKETS, HAZARDS, CLIENTS, RANKS, REP_LEVELS,
     SEASONS, FROST_MONTHS, SOLAR_TERMS, WEEKDAYS, LOCAL_TIPS,
   };
 })(globalThis.CK = globalThis.CK || {});

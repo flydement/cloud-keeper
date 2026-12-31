@@ -1,0 +1,12 @@
+{
+  "name": "cloud-keeper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "守云人 · 山顶气象站模拟经营网页原型（无构建静态站点）",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node scripts/check-syntax.js",
+    "serve": "python3 -m http.server 8080 --bind 127.0.0.1"
+  },
+  "engines": { "node": ">=18" }
+}

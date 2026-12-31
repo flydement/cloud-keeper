@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#8BA8B7" />
+  <title>守云人 · 望海岭气象站</title>
+  <meta name="description" content="守在一座山顶气象站，观测、记录、预报，把“明天会不会下雨”变成山下人愿意相信的答案。单机模拟经营 + 天气预报模拟网页原型。" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="start" class="start">
+    <div class="start-card">
+      <p class="eyebrow">望海岭气象站 · 海拔 1,400 米</p>
+      <h1>守云人</h1>
+      <p class="lead">观测、记录、预报，把“明天会不会下雨”变成山下茶农、婚庆和景区愿意相信的答案。</p>
+      <div class="start-actions">
+        <button id="btnContinue" class="primary" hidden>继续守站</button>
+        <button id="btnNew" class="primary">新的守站</button>
+      </div>
+      <label class="seed">天气种子（可选，同一种子天气相同）<input id="seedInput" placeholder="留空则随机" maxlength="24" /></label>
+      <ul class="howto">
+        <li>每天 07、14、20 时在<b>观测场</b>记录读数</li>
+        <li>看<b>天气图</b>上的低压、高压、冷锋往哪走</li>
+        <li>20:30 前在<b>预报台</b>盖章发布明天的预报，次日同一时刻揭晓</li>
+        <li>空格暂停/继续，1/2/4 调速，Q/E 切换面板</li>
+      </ul>
+      <p class="disclaimer">本作天气为游戏化简化模型，不构成现实气象预报或防灾指导。</p>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">守云人<small>望海岭气象站</small></div>
+      <div class="clock"><b id="date"></b><span id="time" class="time"></span><span id="phase" class="phase"></span></div>
+      <div class="speed" role="group" aria-label="时间控制">
+        <button data-action="toggle" title="空格">⏸ 暂停</button>
+        <button data-speed="1">1x</button>
+        <button data-speed="2">2x</button>
+        <button data-speed="4">4x</button>
+        <button data-action="skip" title="跳到下一个时间节点">⏭</button>
+      </div>
+      <div class="stats"><span id="funds"></span><span id="rep"></span><span id="rank"></span><span id="acc7"></span></div>
+    </header>
+    <main class="layout">
+      <section class="scene-wrap" aria-label="山顶观测场">
+        <svg id="scene" aria-hidden="true"></svg>
+        <div id="nowcast" class="nowcast"></div>
+      </section>
+      <section class="desk">
+        <nav class="tabs" aria-label="面板">
+          <button data-tab="obs">观测场</button>
+          <button data-tab="map">天气图</button>
+          <button data-tab="forecast">预报台</button>
+          <button data-tab="clients">客户</button>
+          <button data-tab="station">站务</button>
+          <button data-tab="archive">档案</button>
+        </nav>
+        <div id="tab" class="tab-body"></div>
+      </section>
+      <aside class="side">
+        <div id="schedule"></div>
+        <div id="messages" class="messages"></div>
+      </aside>
+    </main>
+    <footer class="foot">游戏化天气模型，不构成现实气象预报或防灾指导。</footer>
+  </div>
+
+  <div id="modal" class="modal" hidden></div>
+  <div id="toast" class="toasts" aria-live="polite"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/util.js"></script>
+  <script src="./js/weather.js"></script>
+  <script src="./js/observe.js"></script>
+  <script src="./js/forecast.js"></script>
+  <script src="./js/game.js"></script>
+  <script src="./js/scene.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>

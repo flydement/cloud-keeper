@@ -52,7 +52,8 @@
     const st = W.hourState(world, H);
     const today = W.daySummary(world, state.day);
     CK.scene.update(st, state.minute, { cloudSea: today.cloudSea, balloonAt });
-    document.getElementById('nowcast').textContent = '窗外：' + CK.scene.describeNow(st);
+    if (CK.audio) CK.audio.update(st);
+    document.getElementById('nowcast').textContent = '窗外：' + CK.scene.describeNow(st) + (G.outageToday(state) ? ' · ⚡ 停电' : '');
   }
 
   function frame(t) {
@@ -94,6 +95,8 @@
         break;
       }
       case 'assist': act(G.assistJudgment(state, world)); break;
+      case 'zhou': act(G.askZhou(state, world)); break;
+      case 'sound': CK.audio.toggle(); b.textContent = CK.audio.on ? '🔊' : '🔈'; break;
       case 'draft':
         d[b.dataset.k] = b.dataset.k === 'wind' ? Number(b.dataset.v) : b.dataset.v;
         renderAll(true); break;
@@ -190,6 +193,7 @@
       save(true);
     };
     window.addEventListener('beforeunload', () => { if (state) save(true); });
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('./sw.js').catch(() => {});
     requestAnimationFrame(frame);
   }
 

@@ -52,11 +52,11 @@
 
   const UPGRADES = [
     { id: 'autoStation', name: '自动气象站', price: 8000, desc: '三个观测节点自动采集，读数准确，完整率 +20%', mvp: true },
-    { id: 'satellite', name: '卫星云图终端', price: 12000, desc: '解锁云图分析，48 小时趋势更准', mvp: false },
-    { id: 'radar', name: '天气雷达终端', price: 18000, desc: '解锁雷达回波，强降水/台风预报 +15%', mvp: false },
-    { id: 'generator', name: '备用发电机', price: 5000, desc: '断电后维持 3 天观测与通信', mvp: false },
-    { id: 'satPhone', name: '卫星电话', price: 3500, desc: '通信中断时仍能发预警', mvp: false },
-    { id: 'fieldBrace', name: '观测场加固', price: 4000, desc: '台风损毁率 −60%', mvp: false },
+    { id: 'satellite', name: '卫星云图终端', price: 12000, desc: '天气图叠加云图，辅助判断更集中', mvp: true },
+    { id: 'radar', name: '天气雷达终端', price: 18000, desc: '叠加雷达回波，强降水/台风强度判断更准', mvp: true, needRank: 2 },
+    { id: 'generator', name: '备用发电机', price: 5000, desc: '断电时自动站和上报照常工作', mvp: true },
+    { id: 'satPhone', name: '卫星电话', price: 3500, desc: '通信中断时仍能发预报和预警', mvp: true },
+    { id: 'fieldBrace', name: '观测场加固', price: 4000, desc: '台风、大风损毁仪器的概率 −60%', mvp: true },
   ];
 
   const PHENOMENA = ['晴', '多云', '阴', '小雨', '中到大雨', '暴雨', '雷阵雨', '台风外围'];
@@ -85,7 +85,7 @@
   const CLIENTS = [
     {
       id: 'wedding', name: '囍事婚庆', contact: '苏小姐', fee: 800, offerDay: 2,
-      need: '周末天气、户外婚礼', metric: 'weekend', metricName: '周末准确率', threshold: 0.7,
+      need: '周末天气、户外婚礼', metric: 'weekend', metricName: '周末准确率', threshold: 0.7, cares: ['rainstorm', 'gale', 'typhoon'],
       lines: {
         offer: '站长您好！我们周末有户外婚礼，能不能每周五帮我们看看周末会不会下雨？',
         hit: '周末天气跟您说的一样，新人特别满意！',
@@ -96,7 +96,7 @@
     },
     {
       id: 'tea', name: '春茶合作社', contact: '陈伯', fee: 1200, offerDay: 4,
-      need: '霜冻、倒春寒、开采期降雨', metric: 'frost', metricName: '霜冻准确率', threshold: 0.7,
+      need: '霜冻、倒春寒、开采期降雨', metric: 'hazard', hz: ['frost'], metricName: '霜冻准确率', threshold: 0.7, cares: ['frost', 'coldwave'],
       lines: {
         offer: '后生，春茶快开采了，最怕倒春寒打霜。你那山顶看得远，能早点告诉我吗？',
         hit: '多亏你提前说要打霜，连夜盖了膜，茶芽保住了！',
@@ -107,13 +107,57 @@
     },
     {
       id: 'scenic', name: '云顶景区', contact: '林经理', fee: 2000, offerDay: 11, needRep: 1,
-      need: '周末客流、云海概率、暴雨', metric: 'weekendScenic', metricName: '周末准确率', threshold: 0.65,
+      need: '周末客流、云海概率、暴雨', metric: 'weekend', scenic: true, metricName: '周末准确率', threshold: 0.65, cares: ['rainstorm', 'gale', 'typhoon'],
       lines: {
         offer: '听说望海岭站报得准！我们想做周末云海预测和暴雨提醒，合作一下？',
         hit: '周末客流安排得刚好，游客说云海太值了！',
         miss: '报了好天气，结果周末下雨退票一大堆。',
         visit: '您在游客中心做了场看云讲座，反响很好。',
         lost: '周末准确率太低，合作暂停。',
+      },
+    },
+    {
+      id: 'fishing', name: '望海渔港船队', contact: '阿海', fee: 1800, offerDay: 24, needRep: 2,
+      need: '风力、台风、大风', metric: 'hazard', hz: ['gale', 'typhoon'], metricName: '大风/台风预警准确率', threshold: 0.75, cares: ['gale', 'typhoon'],
+      lines: {
+        offer: '我是渔港的阿海。出海就怕起风，你那能提前说一声不？报准了，船老大们都给你送鱼！',
+        hit: '幸好听你的没出海，下午浪头比桅杆还高！',
+        miss: '说好没风，结果船差点回不来！你这站还靠不靠谱？',
+        visit: '你来码头讲了怎么看风，船老大们说下回也跟着学。',
+        lost: '风都报不准，我们不跟你合作了。',
+      },
+    },
+    {
+      id: 'emergency', name: '县应急办', contact: '刘主任', fee: 2500, offerDay: 32, needRank: 2,
+      need: '暴雨、寒潮、台风', metric: 'zeroMiss', hz: ['rainstorm', 'coldwave', 'typhoon'], metricName: '重大过程零漏报', threshold: 1, cares: ['rainstorm', 'coldwave', 'typhoon'],
+      lines: {
+        offer: '望海岭升了二级站，县里想把你们纳入应急预警体系。规矩只有一条：重大过程不能漏报。',
+        hit: '预警提前到位，转移群众很及时，县里会通报表扬。',
+        miss: '重大过程漏报！这是要追责的。',
+        visit: '你来应急办讲了这次过程的来龙去脉，大家心里有底了。',
+        lost: '漏报了重大过程，合作只能先停下。',
+      },
+    },
+    {
+      id: 'power', name: '供电所', contact: '王所长', fee: 1000, offerDay: 40,
+      need: '大风、覆冰、雷暴', metric: 'hazard', hz: ['gale', 'typhoon', 'coldwave'], metricName: '线路风险准确率', threshold: 0.7, cares: ['gale', 'typhoon', 'coldwave'],
+      lines: {
+        offer: '山上线路怕大风、怕覆冰。你们能给我们发线路气象风险提示吗？',
+        hit: '提前加了巡线人手，大风过后一根线都没断。',
+        miss: '没提醒起大风，线路跳闸了半个镇。',
+        visit: '你给巡线班讲了风和冰的规律，大家很受用。',
+        lost: '风险提示不准，我们先不续了。',
+      },
+    },
+    {
+      id: 'school', name: '山野研学营', contact: '赵老师', fee: 600, offerDay: 50,
+      need: '每周三学生上山活动', metric: 'weekday', days: [2], metricName: '活动日准确率', threshold: 0.7, cares: ['rainstorm', 'gale'],
+      lines: {
+        offer: '我们每周三带学生上山研学，能不能帮我们看看那天的天气？',
+        hit: '活动日天气正好，孩子们在山顶看到了云海！',
+        miss: '说是晴天，孩子们淋了一身雨，家长有意见了。',
+        visit: '你给孩子们上了一堂看云识天气，他们可开心了。',
+        lost: '活动日老报不准，我们换个地方了。',
       },
     },
   ];

@@ -258,3 +258,11 @@ body.stamped .stamp { animation: stamp .5s ease-out; }
   .topbar { gap: 8px; }
   .scene-wrap { height: 160px; }
 }
+
+/* 云图、雷达、停电 */
+.wxmap .sat circle, .wxmap .sat ellipse { fill: #7f97a3; opacity: .35; }
+
+.wxmap .radar circle { opacity: .55; }
+.wxmap .radar-ring { fill: none; stroke: #5cb85c; stroke-dasharray: 3 4; opacity: .6; }
+.lg-sat { color: #8a9aa1; } .lg-radar { color: #5cb85c; }
+.card.alert { background: #fbe9e6; color: #8f2d22; border-left: 4px solid var(--bad); font-weight: 600; }

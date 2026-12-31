@@ -1,0 +1,11 @@
+{
+  "name": "守云人 · 望海岭气象站",
+  "short_name": "守云人",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#e8eef0",
+  "theme_color": "#8BA8B7",
+  "lang": "zh-CN",
+  "icons": [{ "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -7,6 +7,7 @@
   <title>守云人 · 望海岭气象站</title>
   <meta name="description" content="守在一座山顶气象站，观测、记录、预报，把“明天会不会下雨”变成山下人愿意相信的答案。单机模拟经营 + 天气预报模拟网页原型。" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -40,6 +41,7 @@
         <button data-speed="2">2x</button>
         <button data-speed="4">4x</button>
         <button data-action="skip" title="跳到下一个时间节点">⏭</button>
+        <button data-action="sound" title="环境音">🔈</button>
       </div>
       <div class="stats"><span id="funds"></span><span id="rep"></span><span id="rank"></span><span id="acc7"></span></div>
     </header>
@@ -78,6 +80,7 @@
   <script src="./js/game.js"></script>
   <script src="./js/scene.js"></script>
   <script src="./js/ui.js"></script>
+  <script src="./js/audio.js"></script>
   <script src="./js/main.js"></script>
 </body>
 </html>

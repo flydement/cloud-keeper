@@ -330,14 +330,14 @@
     opts = opts || {};
     const members = opts.members || 24;
     const spread = opts.spread || 7;
-    const rng = U.rngFor(world.seed, 'ens', d, spread);
+    const rng = U.rngFor(world.seed, 'ens', d, spread, opts.ampNoise || 0.2);
     const center = d * 24 + 12;
     const tally = {}, wind = [0, 0, 0, 0], hazards = {};
     let tmaxS = 0, tminS = 0, tmaxs = [], tmins = [];
     for (let i = 0; i < members; i++) {
       const sys = world.systems.filter((s) => Math.abs(s.t0 - center) < 150).map((s) => Object.assign({}, s, {
         t0: s.t0 + U.gauss(rng) * spread,
-        amp: Math.max(0.2, s.amp * (1 + U.gauss(rng) * 0.2)),
+        amp: Math.max(0.2, s.amp * (1 + U.gauss(rng) * (opts.ampNoise || 0.2))),
         dur: s.dur * (1 + U.gauss(rng) * 0.1),
       }));
       const w2 = worldWithSystems(world, sys);

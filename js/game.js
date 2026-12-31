@@ -9,7 +9,9 @@
 
   const CHECKPOINTS = [390, 420, 480, 720, 840, 960, 1080, 1140, 1200, 1230, 1440];
   const SAVE_VERSION = 1;
-  const CLIENT_CARES = { tea: ['frost', 'coldwave'], wedding: ['rainstorm', 'gale', 'typhoon'], scenic: ['rainstorm', 'gale', 'typhoon'] };
+  const CLIENT_CARES = {};
+  C.CLIENTS.forEach((c) => { CLIENT_CARES[c.id] = c.cares; });
+  const YEAR_DAYS = 360;
 
   // ---------------- 创建 ----------------
   function newGame(seed) {
@@ -35,7 +37,7 @@
   }
 
   function emptyClientStats() {
-    return { frostHit: 0, frostMiss: 0, frostFalse: 0, wkHit: 0, wkTotal: 0, days: 0 };
+    return { hzHit: 0, hzMiss: 0, hzFalse: 0, wkHit: 0, wkTotal: 0, days: 0 };
   }
 
   // ---------------- 工具 ----------------
@@ -64,6 +66,25 @@
     const a = state.assistant;
     return Math.max(0.03, 0.11 - a.skill * 0.015) + (a.morale < 30 ? 0.05 : 0);
   }
+  function outageToday(state) { return state.outage && state.outage.from <= state.day && state.outage.until >= state.day; }
+  function powerDown(state) { return outageToday(state) && !state.upgrades.generator; }
+  function commsDown(state) { return outageToday(state) && !state.upgrades.satPhone; }
+
+  function startOutage(state, world, d) {
+    if (outageToday(state)) return;
+    const sum = W.daySummary(world, d);
+    let p = 0;
+    if (sum.hazards.indexOf('typhoon') >= 0) p = 0.8;
+    else if (sum.hazards.indexOf('rainstorm') >= 0 && sum.windMax >= 13.9) p = 0.45;
+    else if (sum.windMax >= 17.2) p = 0.3;
+    if (!p || U.rand01(state.seed, 'outage', d) >= p) return;
+    state.outage = { from: d, until: d + (sum.hazards.indexOf('typhoon') >= 0 ? 1 : 0) };
+    const notes = [];
+    notes.push(state.upgrades.generator ? '备用发电机已启动，自动站和上报照常' : '自动站停摆，读数只能手抄，上报会延迟');
+    notes.push(state.upgrades.satPhone ? '卫星电话可用，预报和预警照常发出' : '通信中断，今天发不出预报和预警');
+    msg(state, '风雨打断了山上的电线，市电中断。' + notes.join('；') + '。', 'warn', '站务');
+  }
+
   function activeClients(state) { return C.CLIENTS.filter((c) => state.clients[c.id].status === 'active'); }
   function pushModal(state, m) { state.modals.push(m); }
   function nodeByKey(k) { return C.OBS_NODES.find((n) => n.key === k); }
@@ -132,12 +153,14 @@
     if (U.weekday(d) === 4 && (state.clients.wedding.status === 'active' || state.clients.scenic.status === 'active')) {
       msg(state, '周五了：今晚发布的是周六预报，婚庆和景区都在等。', 'tip', '小陆');
     }
+    startOutage(state, world, d);
     // 客户签约机会
     C.CLIENTS.forEach((c) => {
       const cs = state.clients[c.id];
       const reOffer = cs.status === 'declined' && d - cs.offeredDay >= 3;
       const repOk = !c.needRep || repLevel(state) >= c.needRep || d >= c.offerDay + 5;
-      if ((cs.status === 'none' && d >= c.offerDay && repOk) || reOffer) {
+      const rankOk = !c.needRank || state.rank >= c.needRank;
+      if ((cs.status === 'none' && d >= c.offerDay && repOk && rankOk) || reOffer) {
         cs.status = 'offered';
         cs.offeredDay = d;
         pushModal(state, {
@@ -147,9 +170,21 @@
         });
       }
     });
-    // 大过程前县局通知（脚本暴雨）
-    const storm = world.systems.find((s) => s.scripted === 'rainstorm');
-    if (storm && d === Math.floor(storm.t0 / 24) - 2 && !state.flags.stormPrep) {
+    // 大过程前县局通知：强降水提前 2 天、台风提前 3 天
+    world.systems.forEach((sys) => {
+      const sd = Math.floor(sys.t0 / 24);
+      if (sys.type === 'typhoon' && d === sd - 3 && !state.flags['prep' + sys.id]) {
+        state.flags['prep' + sys.id] = true;
+        pushModal(state, {
+          id: 'typhoonPrep', sys: sys.id, title: '县局通知：台风“' + sys.name + '”',
+          body: '赵科长：台风“' + sys.name + '”正在东南洋面向西北移动，3 天后前后可能影响我县。\n台风夜最怕三件事：断电、断网、仪器被吹坏。\n预警发得早、发得准是底线。',
+          choices: [{ label: '加固风杆、备好油料（占用今天午时段，¥300）', fx: 'prepTyphoon' }, { label: '先盯着天气图，回头再说', fx: 'none' }],
+        });
+      }
+    });
+    const storm = world.systems.find((s) => s.type === 'low' && s.amp >= 1.5 && Math.floor(s.t0 / 24) - 2 === d);
+    if (storm && !state.flags['prep' + storm.id]) {
+      state.flags['prep' + storm.id] = true;
       state.flags.stormPrep = true;
       pushModal(state, {
         id: 'stormPrep', title: '县局通知：强降水过程',
@@ -184,7 +219,7 @@
   function openNode(state, world, key) {
     const node = nodeByKey(key);
     state.neighborToday[key] = O.neighborValues(world, state.day, node, state.seed);
-    if (state.upgrades.autoStation) {
+    if (state.upgrades.autoStation && !powerDown(state)) {
       commitRecord(state, O.takeObservation(state, world, node, 'auto'));
       return;
     }
@@ -200,7 +235,7 @@
 
   function commitRecord(state, rec) {
     const node = nodeByKey(rec.node);
-    rec.onTime = rec.minute < node.hour * 60 + 120;
+    rec.onTime = rec.minute < node.hour * 60 + 120 && !commsDown(state);
     state.obsToday[rec.node] = rec;
     Object.keys(rec.values).forEach((k) => {
       if (!state.lastValues[k]) state.lastValues[k] = [];
@@ -382,9 +417,10 @@
     if (!up) return fail('没有这个升级项');
     if (!up.mvp) return fail('该升级在后续版本开放');
     if (state.upgrades[id]) return fail('已建成');
+    if (up.needRank && state.rank < up.needRank) return fail('需要先升到' + C.RANKS[up.needRank - 1].name);
     if (state.funds < up.price) return fail('资金不足');
     addExpense(state, 'upgrade', up.price);
-    state.upgrades[id] = state.day;
+    state.upgrades[id] = true;
     msg(state, up.name + '建成：' + up.desc, 'good', '站务');
     return ok(up.name + '建成');
   }
@@ -394,9 +430,33 @@
     if (!s.ok) return s;
     const target = state.day + 1;
     const balloon = state.day * 24 + 24 - state.lastBalloonH <= 30;
-    state.assist = { day: target, spread: balloon ? 4 : 7, data: W.ensemble(world, target, { spread: balloon ? 4 : 7 }) };
+    const spread = (balloon ? 4 : 7) * (state.upgrades.satellite !== undefined ? 0.7 : 1);
+    const ampNoise = state.upgrades.radar !== undefined ? 0.1 : 0.2;
+    state.assist = { day: target, spread, balloon, data: W.ensemble(world, target, { spread, ampNoise }) };
     state.flags.assist = true;
     return ok('辅助判断完成：给出了明天的几种可能');
+  }
+
+  /** 周工电话顾问：每周 1 次，只讲趋势，约 80% 准确 */
+  function askZhou(state, world) {
+    if (state.day < 7) return fail('周工下周才有空接电话');
+    const wk = Math.floor(state.day / 7);
+    if (state.zhouWeek === wk) return fail('这周已经请教过周工了');
+    state.zhouWeek = wk;
+    const d = state.day + 1;
+    const a = W.daySummary(world, d), b = W.daySummary(world, state.day);
+    const rng = U.rngFor(state.seed, 'zhou', d);
+    let rain = F.isRainy(a.phenomenon);
+    if (rng() > 0.8) rain = !rain;
+    let warmer = a.tmax >= b.tmax;
+    if (rng() > 0.8) warmer = !warmer;
+    const windy = a.wind >= 2;
+    const parts = [rain ? '明天要下雨，伞别收' : '明天落不了雨', warmer ? '比今天暖和些' : '要降温'];
+    if (windy && rng() < 0.85) parts.push('山头风会大');
+    if (a.hazards.length && rng() < 0.75) parts.push('有' + a.hazards.map((h) => C.HAZARDS.find((x) => x.id === h).name).join('、') + '的苗头，留神');
+    state.zhou = { day: d, text: '周工：' + parts.join('，') + '。我看了几十年云，大概错不了，你自己再对对天气图。' };
+    msg(state, state.zhou.text, 'tip', '周工');
+    return ok('周工在电话里讲了明天的趋势');
   }
 
   function issueGuidance(state, world) {
@@ -418,6 +478,7 @@
   function publishForecast(state, card) {
     const target = state.day + 1;
     if (state.forecasts[target]) return fail('明天的预报已经盖章发布');
+    if (commsDown(state)) return fail('通信中断，预报发不出去（卫星电话可以解决）');
     const c = {
       phenomenon: card.phenomenon, tmax: Math.round(Number(card.tmax)), tmin: Math.round(Number(card.tmin)),
       wind: Number(card.wind), hazards: (card.hazards || []).slice(), cloudSea: !!card.cloudSea, advice: !!card.advice,
@@ -441,6 +502,7 @@
   function sendWarning(state, hazard, target) {
     target = Number(target);
     if (!C.HAZARDS.find((h) => h.id === hazard)) return fail('请选择预警类型');
+    if (commsDown(state)) return fail('通信中断，预警发不出去（卫星电话可以解决）');
     if (!(target >= state.day + 1 && target <= state.day + 3)) return fail('专项预警只能针对未来 1—3 天');
     if (state.warnings.some((w) => w.hazard === hazard && w.target === target)) return fail('已对该日发过同类预警');
     state.warnings.push({ hazard, target, issued: state.day, issuedMinute: Math.floor(state.minute), resolved: null });
@@ -454,6 +516,10 @@
   }
 
   function forecastDue(state) {
+    if (!state.forecasts[state.day + 1] && commsDown(state)) {
+      msg(state, '通信中断，今晚的预报发不出去了。', 'warn', '站务');
+      return;
+    }
     if (!state.forecasts[state.day + 1]) {
       msg(state, '20:30 了，明天（' + U.dateLabel(state.day + 1) + '）的预报还没发布。', 'task', '提醒');
       autoPauseNow(state);
@@ -505,26 +571,29 @@
       const phHit = card && card.phenomenon === act.phenomenon;
       if (!card) { changeTrust(state, c.id, -2); return; }
       if (card.advice && phHit) changeTrust(state, c.id, 0.5);
-      if (c.id === 'tea') {
-        const a = act.hazards.indexOf('frost') >= 0, f = hz.indexOf('frost') >= 0;
-        if (a && f) { cs.stats.frostHit++; changeTrust(state, c.id, 8); msg(state, c.lines.hit, 'client', c.contact); }
-        else if (a) { cs.stats.frostMiss++; changeTrust(state, c.id, -20); msg(state, c.lines.miss, 'client', c.contact); }
-        else if (f) { cs.stats.frostFalse++; changeTrust(state, c.id, -5); msg(state, '说要打霜，我们熬夜烧了一晚的熏烟，结果啥也没有。', 'client', c.contact); }
+      if (c.metric === 'hazard' || c.metric === 'zeroMiss') {
+        const a = c.hz.some((h) => act.hazards.indexOf(h) >= 0);
+        const f = c.hz.some((h) => hz.indexOf(h) >= 0 && act.hazards.indexOf(h) < 0);
+        const missed = c.hz.some((h) => act.hazards.indexOf(h) >= 0 && hz.indexOf(h) < 0);
+        if (a && !missed) { cs.stats.hzHit++; changeTrust(state, c.id, 8); msg(state, c.lines.hit, 'client', c.contact); }
+        else if (missed) { cs.stats.hzMiss++; changeTrust(state, c.id, c.metric === 'zeroMiss' ? -30 : -20); msg(state, c.lines.miss, 'client', c.contact); }
+        else if (f) { cs.stats.hzFalse++; changeTrust(state, c.id, c.metric === 'zeroMiss' ? -2 : -5); if (c.id === 'tea' && hz.indexOf('frost') >= 0) msg(state, '说要打霜，我们熬夜烧了一晚的熏烟，结果啥也没有。', 'client', c.contact); }
         else changeTrust(state, c.id, rainOk ? 1 : -1);
-      } else {
-        if (wk) {
-          cs.stats.wkTotal++;
-          if (rainOk) { cs.stats.wkHit++; changeTrust(state, c.id, phHit ? 3 : 1.5); if (phHit) msg(state, c.lines.hit, 'client', c.contact); }
-          else { changeTrust(state, c.id, -6); msg(state, c.lines.miss, 'client', c.contact); if (!state.flags['complain_' + c.id + '_' + d]) queueComplaint(state, c, d); }
-        }
-        if (c.id === 'scenic') {
-          const a = act.hazards.indexOf('rainstorm') >= 0, f = hz.indexOf('rainstorm') >= 0;
-          if (a && f) changeTrust(state, c.id, 8);
-          else if (a) { changeTrust(state, c.id, -15); msg(state, '暴雨没预警，游客被困在索道站，投诉电话打爆了。', 'client', c.contact); }
-          if (card.cloudSea && act.cloudSea) { changeTrust(state, c.id, 3); msg(state, '云海真的来了！摄影团拍疯了。', 'client', c.contact); }
-          else if (card.cloudSea) changeTrust(state, c.id, -2);
-          else if (act.cloudSea && wk) changeTrust(state, c.id, -1);
-        }
+        return;
+      }
+      const isDay = c.metric === 'weekend' ? wk : c.days.indexOf(U.weekday(d)) >= 0;
+      if (isDay) {
+        cs.stats.wkTotal++;
+        if (rainOk) { cs.stats.wkHit++; changeTrust(state, c.id, phHit ? 3 : 1.5); if (phHit) msg(state, c.lines.hit, 'client', c.contact); }
+        else { changeTrust(state, c.id, -6); msg(state, c.lines.miss, 'client', c.contact); if (!state.flags['complain_' + c.id + '_' + d]) queueComplaint(state, c, d); }
+      }
+      if (c.scenic) {
+        const a = act.hazards.indexOf('rainstorm') >= 0, f = hz.indexOf('rainstorm') >= 0;
+        if (a && f) changeTrust(state, c.id, 8);
+        else if (a) { changeTrust(state, c.id, -15); msg(state, '暴雨没预警，游客被困在索道站，投诉电话打爆了。', 'client', c.contact); }
+        if (card.cloudSea && act.cloudSea) { changeTrust(state, c.id, 3); msg(state, '云海真的来了！摄影团拍疯了。', 'client', c.contact); }
+        else if (card.cloudSea) changeTrust(state, c.id, -2);
+        else if (act.cloudSea && wk) changeTrust(state, c.id, -1);
       }
     });
   }
@@ -614,6 +683,18 @@
       state.instruments.rain.faultBias = -0.25;
       msg(state, '观测场积水，雨量筒进了泥沙。', 'warn', '小陆');
     }
+    // 台风、狂风损毁风杆
+    const brace = (state.upgrades.fieldBrace !== undefined ? 0.4 : 1) * ((state.typhoonPrepUntil || -1) >= d ? 0.5 : 1);
+    const dmgP = (sum.hazards.indexOf('typhoon') >= 0 ? 0.6 : sum.windMax >= 17.2 ? 0.2 : 0) * brace;
+    if (dmgP && state.instruments.wind.health === 'ok' && U.rand01(state.seed, 'gust', d) < dmgP) {
+      O.breakInstrument(state.instruments.wind, 'dead', U.rngFor(state.seed, 'gustI', d), d);
+      state.instruments.wind.known = true;
+      msg(state, '狂风把风杆吹弯了，风向风速仪没了读数。', 'warn', '小陆');
+    }
+    if (state.outage && state.outage.until === d) {
+      msg(state, '山下抢修队接通了线路，明天恢复供电和通信。', 'good', '站务');
+      state.outage = null;
+    }
     // 日常故障
     Object.values(state.instruments).forEach((inst) => { O.rollFailure(inst, d, state.seed); });
 
@@ -628,6 +709,7 @@
     // 周、月结算
     if (U.weekday(d) === 6) weeklyAssessment(state);
     if ((d + 1) % C.START.daysPerMonth === 0) monthlySettlement(state);
+    if (d + 1 === YEAR_DAYS && !state.flags.yearEnd) { state.flags.yearEnd = true; yearEnd(state); }
 
     // 本地经验
     C.LOCAL_TIPS.forEach((t) => {
@@ -700,9 +782,11 @@
 
   function clientMetric(state, id) {
     const s = state.clients[id].stats;
-    if (id === 'tea') {
-      const n = s.frostHit + s.frostMiss + s.frostFalse;
-      return n ? s.frostHit / n : null;
+    const c = C.CLIENTS.find((x) => x.id === id);
+    if (c.metric === 'zeroMiss') return s.hzHit + s.hzMiss ? (s.hzMiss ? 0 : 1) : null;
+    if (c.metric === 'hazard') {
+      const n = s.hzHit + s.hzMiss + s.hzFalse;
+      return n ? s.hzHit / n : null;
     }
     return s.wkTotal ? s.wkHit / s.wkTotal : null;
   }
@@ -750,6 +834,11 @@
       pushModal(state, { id: 'rankUp', title: '升级为二级气象站', body: '数据完整率 ' + Math.round(comp * 100) + '%，签约客户 ' + activeClients(state).length + ' 家。县局批复：望海岭站升为二级气象站，解锁专项预警服务与雷达终端购买资格（后续版本）。', choices: [{ label: '好！', fx: 'none' }] });
     }
 
+    const allAcc = state.results.length ? state.results.reduce((x, r) => x + r.score.acc, 0) / state.results.length : 0;
+    if (state.rank === 2 && state.results.length >= 60 && allAcc >= 0.75 && state.stats.majorWarned >= 2) {
+      state.rank = 3;
+      pushModal(state, { id: 'rankUp', title: '升级为一级气象站', body: '累计预报准确率 ' + Math.round(allAcc * 100) + '%，成功预警重大过程 ' + state.stats.majorWarned + ' 次。望海岭站升为一级气象站。', choices: [{ label: '继续守好这座山', fx: 'none' }] });
+    }
     const income = state.ledger.income, expense = state.ledger.expense;
     const tin = Object.values(income).reduce((s, x) => s + x, 0), tex = Object.values(expense).reduce((s, x) => s + x, 0);
     const report = { month: m, calMonth: U.calMonth(state.day), income: Object.assign({}, income), expense: Object.assign({}, expense), totalIn: tin, totalOut: tex, net: tin - tex, coef, funds: state.funds, clients: clientLines };
@@ -759,6 +848,35 @@
       id: 'month', title: report.calMonth + ' 月结算',
       body: '县局经费 ' + U.money(funding) + '（考核系数 ' + coef.toFixed(2) + '）\n客户：' + (clientLines.join('；') || '暂无') + '\n本月收入 ' + U.money(tin) + ' · 支出 ' + U.money(tex) + ' · 净额 ' + U.money(tin - tex) + '\n当前资金 ' + U.money(state.funds) + (state.funds < 0 ? '\n账上赤字：县局不会因此关站，但买不了新东西。' : ''),
       choices: [{ label: '继续', fx: 'none' }],
+    });
+  }
+
+  function yearReport(state) {
+    const n = state.results.length || 1;
+    const acc = state.results.reduce((x, r) => x + r.score.acc, 0) / n;
+    const w = windowStats(state, YEAR_DAYS);
+    const weeks = state.weekReports;
+    const avgWeek = weeks.length ? weeks.reduce((x, r) => x + r.score, 0) / weeks.length : 0;
+    const ever = C.CLIENTS.filter((c) => state.clients[c.id].since !== null).length;
+    const kept = activeClients(state).length;
+    const built = Object.keys(state.upgrades).length;
+    let ending;
+    if (avgWeek < 0.5) ending = { id: 'merged', name: '撤并下山', text: '考核连续垫底，县局决定把望海岭站并入县城站。下山那天，小陆回头看了很久。' };
+    else if (acc >= 0.78 && repLevel(state) >= 4) ending = { id: 'gold', name: '金牌守云人', text: '山下人说起天气，第一句总是“望海岭怎么说”。你成了县里最被信任的那个人。' };
+    else if (state.stats.majorMissed === 0 && state.stats.majorWarned >= 3) ending = { id: 'lighthouse', name: '台风夜灯塔', text: '每一次大风大雨，望海岭的预警都比风雨先到。渔民说，站房那盏灯就是灯塔。' };
+    else if (built >= 5) ending = { id: 'lab', name: '山巅科研站', text: '雷达、云图、自动站一应俱全，大学团队带着课题上了山。' };
+    else ending = { id: 'keeper', name: '守站人', text: '平平常常的一年，云来云去，你一天也没落下。' };
+    return { acc, completeness: w.completeness, avgWeek, ever, kept, built, ending };
+  }
+
+  function yearEnd(state) {
+    const y = yearReport(state);
+    state.ending = y.ending.id;
+    const p = (x) => Math.round(x * 100) + '%';
+    pushModal(state, {
+      id: 'yearEnd', title: '年度评比 · 结局：' + y.ending.name,
+      body: y.ending.text + '\n\n年度预报准确率 ' + p(y.acc) + ' · 数据完整率 ' + p(y.completeness) + '\n重大过程预警成功 ' + state.stats.majorWarned + ' 次 · 漏报 ' + state.stats.majorMissed + ' 次\n客户续约 ' + y.kept + '/' + y.ever + ' 家 · 站务建设 ' + y.built + ' 项 · 站级 ' + C.RANKS[state.rank - 1].name,
+      choices: [{ label: '再守一年', fx: 'none' }],
     });
   }
 
@@ -825,6 +943,12 @@
         r = ok(s ? '下午清了排水沟、拔掉了非必要电源' : '午时段原有安排被替换为排水检查');
         break;
       }
+      case 'prepTyphoon':
+        useSlotAt(state, 1, '台风加固');
+        addExpense(state, 'repair', 300);
+        state.typhoonPrepUntil = state.day + 4;
+        r = ok('风杆加了拉索，柴油、米面都备足了');
+        break;
       case 'notebook':
         if (state.tips.indexOf('oldMap') < 0) state.tips.push('oldMap');
         addRep(state, 1);
@@ -892,9 +1016,25 @@
     delete copy.needsSave;
     return JSON.stringify(copy);
   }
+  /** 旧存档补字段：新客户、新统计口径 */
+  function migrate(s) {
+    C.CLIENTS.forEach((c) => {
+      if (!s.clients[c.id]) s.clients[c.id] = { status: 'none', trust: 50, since: null, offeredDay: null, visitedWeek: -1, stats: emptyClientStats(), lights: [] };
+      const st = s.clients[c.id].stats;
+      if (st.hzHit === undefined) {
+        st.hzHit = st.frostHit || 0; st.hzMiss = st.frostMiss || 0; st.hzFalse = st.frostFalse || 0;
+        delete st.frostHit; delete st.frostMiss; delete st.frostFalse;
+      }
+    });
+    Object.keys(s.upgrades || {}).forEach((k) => { s.upgrades[k] = true; });
+    if (!s.stats) s.stats = { balloons: 0, warningsHit: 0, warningsFalse: 0, majorWarned: 0, majorMissed: 0 };
+    return s;
+  }
+
   function deserialize(json) {
     const s = JSON.parse(json);
     if (!s || s.version !== SAVE_VERSION) throw new Error('存档版本不兼容');
+    migrate(s);
     s.paused = true;
     return s;
   }
@@ -903,7 +1043,7 @@
     CHECKPOINTS, CLIENT_CARES, newGame, advance, skipToNext, setRunning, hourNow, phaseIdx, repLevel, activeClients,
     recordObs, launchBalloon, calibrate, inspect, repairHire, repairCounty, repairSelf, buyInstrument, buyUpgrade,
     assistJudgment, publishForecast, sendWarning, visitClient, setDelegate, giveLeave, resolveModal,
-    tutorialTasks, windowStats, clientMetric, describeCard, healthName, assistantAvailable, nodeOpen, balloonWindow,
-    serialize, deserialize, validateCard,
+    tutorialTasks, windowStats, askZhou, yearReport, outageToday, powerDown, commsDown, YEAR_DAYS, clientMetric, describeCard, healthName, assistantAvailable, nodeOpen, balloonWindow,
+    serialize, deserialize, validateCard, migrate,
   };
 })(globalThis.CK = globalThis.CK || {});

@@ -260,6 +260,9 @@ body.stamped .stamp { animation: stamp .5s ease-out; }
   .clock { width: auto; }
   .clock #date { width: auto; }
   .topbar { gap: 8px; }
+  .speed { max-width: 100%; }
+  .speed button { padding: 4px 6px; min-width: 2.4em; }
+  .speed [data-action="toggle"] { width: 5.2em; }
   .scene-wrap { height: 160px; }
 }
 

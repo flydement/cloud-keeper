@@ -53,18 +53,20 @@ input[type="number"] { width: 70px; }
 
 /* 顶栏 */
 .topbar {
-  display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 8px 16px;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 58px; padding: 8px 16px;
   background: var(--ink); color: #eef3f5; position: sticky; top: 0; z-index: 5;
 }
-.brand { font-weight: 700; font-size: 1.2rem; letter-spacing: .15em; color: var(--lamp); }
+.brand { flex: none; font-weight: 700; font-size: 1.2rem; letter-spacing: .15em; color: var(--lamp); }
 .brand small { display: block; font-size: .7rem; letter-spacing: .05em; color: #b7c7ce; font-weight: 400; }
-.clock { display: flex; gap: 10px; align-items: baseline; }
-.clock .time { font-variant-numeric: tabular-nums; font-size: 1.3rem; font-weight: 700; }
-.clock .phase { color: var(--lamp); }
-.speed { display: flex; gap: 4px; }
-.speed button { background: #33454e; border-color: #46606b; color: #eef3f5; padding: 4px 10px; }
+.clock { display: flex; gap: 10px; align-items: baseline; flex: none; width: 19.6em; white-space: nowrap; overflow: hidden; }
+.clock #date { flex: none; width: 10.6em; overflow: hidden; text-overflow: ellipsis; }
+.clock .time { flex: none; width: 3.3em; font-family: "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 1.25rem; font-weight: 700; }
+.clock .phase { flex: none; color: var(--lamp); }
+.speed { display: flex; gap: 4px; flex: none; }
+.speed button { background: #33454e; border-color: #46606b; color: #eef3f5; padding: 4px 10px; min-width: 2.8em; }
+.speed [data-action="toggle"] { width: 5.6em; }
 .speed button.on { background: var(--lamp); color: var(--ink); border-color: var(--lamp); }
-.stats { display: flex; gap: 14px; margin-left: auto; flex-wrap: wrap; font-size: .92rem; }
+.stats { display: flex; gap: 14px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; font-size: .92rem; font-variant-numeric: tabular-nums; }
 .stats .bad { color: #ff9b8f; }
 
 /* 布局 */
@@ -254,7 +256,9 @@ body.stamped .stamp { animation: stamp .5s ease-out; }
 }
 @media (max-width: 760px) {
   .grid2, .grid3, .split { grid-template-columns: 1fr; }
-  .stats { margin-left: 0; font-size: .82rem; }
+  .stats { margin-left: 0; font-size: .82rem; justify-content: flex-start; }
+  .clock { width: auto; }
+  .clock #date { width: auto; }
   .topbar { gap: 8px; }
   .scene-wrap { height: 160px; }
 }
@@ -266,3 +270,9 @@ body.stamped .stamp { animation: stamp .5s ease-out; }
 .wxmap .radar-ring { fill: none; stroke: #5cb85c; stroke-dasharray: 3 4; opacity: .6; }
 .lg-sat { color: #8a9aa1; } .lg-radar { color: #5cb85c; }
 .card.alert { background: #fbe9e6; color: #8f2d22; border-left: 4px solid var(--bad); font-weight: 600; }
+
+/* 顶栏数值定宽，避免数字变化时按钮跳动 */
+.stats span { display: inline-block; white-space: nowrap; }
+.stats #funds { min-width: 6.5em; text-align: right; }
+.stats #acc7 { min-width: 8.2em; }
+.stats #rank { min-width: 5.5em; }

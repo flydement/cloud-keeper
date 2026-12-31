@@ -1,5 +1,5 @@
 /* 守云人 · 离线缓存：先用网络，失败再用缓存，更新后不会卡在旧版本 */
-const CACHE = 'shouyunren-v2';
+const CACHE = 'shouyunren-v3';
 const FILES = ['./', './index.html', './styles.css', './manifest.webmanifest', './assets/favicon.svg',
   './js/config.js', './js/util.js', './js/weather.js', './js/observe.js', './js/forecast.js', './js/game.js',
   './js/scene.js', './js/ui.js', './js/audio.js', './js/main.js'];

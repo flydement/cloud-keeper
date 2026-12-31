@@ -2,6 +2,8 @@
 
 山顶气象站模拟经营网页原型，按 `docs/守云人_游戏设计文档.md` 第 13.2 节 MVP 范围实现。
 
+在线试玩：[GitHub Pages](https://flydement.github.io/cloud-keeper/)。
+
 直接双击 `index.html` 即可玩，无需构建或安装依赖。也可运行 `npm run serve`，再打开 <http://127.0.0.1:8080/>。
 
 ## 玩法

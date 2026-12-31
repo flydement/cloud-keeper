@@ -596,8 +596,8 @@
         const a = c.hz.some((h) => act.hazards.indexOf(h) >= 0);
         const f = c.hz.some((h) => hz.indexOf(h) >= 0 && act.hazards.indexOf(h) < 0);
         const missed = c.hz.some((h) => act.hazards.indexOf(h) >= 0 && hz.indexOf(h) < 0);
-        if (a && !missed) { cs.stats.hzHit++; changeTrust(state, c.id, 8); msg(state, c.lines.hit, 'client', c.contact); }
-        else if (missed) { cs.stats.hzMiss++; changeTrust(state, c.id, c.metric === 'zeroMiss' ? -30 : -20); msg(state, c.lines.miss, 'client', c.contact); }
+        if (a && !missed) { cs.stats.hzHit++; changeTrust(state, c.id, 8); msg(state, pickLine(state, c, 'hit', d), 'client', c.contact); }
+        else if (missed) { cs.stats.hzMiss++; changeTrust(state, c.id, c.metric === 'zeroMiss' ? -30 : -20); msg(state, pickLine(state, c, 'miss', d), 'client', c.contact); }
         else if (f) { cs.stats.hzFalse++; changeTrust(state, c.id, c.metric === 'zeroMiss' ? -2 : -5); if (c.id === 'tea' && hz.indexOf('frost') >= 0) msg(state, '说要打霜，我们熬夜烧了一晚的熏烟，结果啥也没有。', 'client', c.contact); }
         else changeTrust(state, c.id, rainOk ? 1 : -1);
         return;
@@ -605,8 +605,8 @@
       const isDay = c.metric === 'weekend' ? wk : c.days.indexOf(U.weekday(d)) >= 0;
       if (isDay) {
         cs.stats.wkTotal++;
-        if (rainOk) { cs.stats.wkHit++; changeTrust(state, c.id, phHit ? 3 : 1.5); if (phHit) msg(state, c.lines.hit, 'client', c.contact); }
-        else { changeTrust(state, c.id, -6); msg(state, c.lines.miss, 'client', c.contact); if (!state.flags['complain_' + c.id + '_' + d]) queueComplaint(state, c, d); }
+        if (rainOk) { cs.stats.wkHit++; changeTrust(state, c.id, phHit ? 3 : 1.5); if (phHit) msg(state, pickLine(state, c, 'hit', d), 'client', c.contact); }
+        else { changeTrust(state, c.id, -6); msg(state, pickLine(state, c, 'miss', d), 'client', c.contact); if (!state.flags['complain_' + c.id + '_' + d]) queueComplaint(state, c, d); }
       }
       if (c.scenic) {
         const a = act.hazards.indexOf('rainstorm') >= 0, f = hz.indexOf('rainstorm') >= 0;
@@ -617,6 +617,12 @@
         else if (act.cloudSea && wk) changeTrust(state, c.id, -1);
       }
     });
+  }
+
+  function pickLine(state, c, key, d) {
+    const v = c.lines[key];
+    if (!Array.isArray(v)) return v;
+    return v[Math.floor(U.rand01(state.seed, 'line', c.id, key, d) * v.length)];
   }
 
   function queueComplaint(state, c, d) {
@@ -763,7 +769,7 @@
       const c = C.CLIENTS.find((x) => x.id === pc.client);
       pushModal(state, {
         id: 'complaint', client: c.id, title: c.contact + '的投诉',
-        body: c.contact + '：' + c.lines.miss + '\n这事你得给个说法。',
+        body: c.contact + '：' + pickLine(state, c, 'miss', pc.day) + '\n这事你得给个说法。',
         choices: [{ label: '下午上门解释（占用今天午时段）', fx: 'explain' }, { label: '公开道歉', fx: 'apologize' }, { label: '天有不测风云，硬扛', fx: 'shrug' }],
       });
     }

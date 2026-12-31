@@ -145,7 +145,7 @@ input[type="number"] { width: 70px; }
 .wxmap .ty { fill: none; stroke: #c0392b; stroke-width: 3; }
 .wxmap .ty-t { fill: #c0392b; font-weight: 700; }
 .wxmap .stn { fill: var(--lamp); stroke: var(--ink); stroke-width: 2; }
-.wxmap .stn-t { font-size: 12px; font-weight: 700; fill: var(--ink); }
+.wxmap .stn-t { font-size: 12px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: #f7f3e6; stroke-width: 3px; }
 .wxmap .scale { stroke: var(--ink-2); stroke-width: 1.5; }
 .wxmap .lbl { font-size: 10px; fill: var(--ink-2); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .82rem; color: var(--ink-2); margin-top: 8px; }
@@ -282,3 +282,58 @@ body.stamped .stamp { animation: stamp .5s ease-out; }
 .dialog .vals { margin: 6px 0; }
 .trend { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; font-size: .88rem; }
 .trend .chip { padding: 2px 8px; }
+
+/* 揭晓卡 */
+.reveal { position: fixed; right: 350px; top: 72px; z-index: 15; cursor: pointer; }
+@media (max-width: 1100px) { .reveal { right: 16px; } }
+.reveal.show .reveal-card { animation: revealIn .45s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes revealIn { from { transform: translateY(-14px) scale(.96); opacity: 0; } }
+.reveal-card { background: var(--paper); border-radius: 10px; padding: 10px 14px; min-width: 260px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); border-top: 5px solid var(--fog); font-size: .88rem; }
+.reveal-card.r-good { border-top-color: var(--pine); }
+.reveal-card.r-bad { border-top-color: var(--bad); }
+.reveal-h { display: flex; justify-content: space-between; align-items: baseline; }
+.big-p { font-size: 2rem; font-weight: 800; color: var(--pine-d); font-variant-numeric: tabular-nums; }
+.reveal-card.r-bad .big-p { color: var(--bad); }
+.big-p small { font-size: .9rem; }
+.reveal-card table { width: 100%; border-collapse: collapse; }
+.reveal-card td { padding: 2px 4px; }
+.reveal-card p { margin: 4px 0 0; color: var(--ink-2); }
+.seal { display: inline-block; width: 22px; height: 22px; line-height: 20px; text-align: center; border-radius: 50%; border: 2px solid; font-style: normal; font-weight: 800; transform: rotate(-10deg); }
+.seal.good { color: var(--pine); } .seal.mid { color: var(--warn); } .seal.bad { color: var(--bad); }
+@media (prefers-reduced-motion: reduce) { .reveal.show .reveal-card { animation: none; } }
+
+/* 分析板铅笔 */
+.wxmap { cursor: crosshair; }
+.wxmap .pencil { fill: none; stroke: #7a5b3a; stroke-width: 2.2; stroke-dasharray: 7 2 2 2; opacity: .85; }
+.wxmap .pencil-t { fill: #7a5b3a; font-size: 15px; font-weight: 700; font-style: italic; }
+.maptools { margin-top: 8px; }
+.maptools .chip { padding: 2px 9px; font-size: .84rem; }
+
+/* 月度柱状 */
+.mbars { display: flex; gap: 10px; align-items: flex-end; overflow-x: auto; padding-top: 6px; }
+.mbar { display: grid; grid-template-rows: 110px auto auto auto; justify-items: center; min-width: 64px; font-size: .8rem; }
+.mbar i { align-self: end; width: 26px; background: var(--fog); border-radius: 4px 4px 0 0; }
+.mbar i.hi { background: var(--pine); } .mbar i.lo { background: var(--bad); }
+.mbar em { font-style: normal; color: var(--ink-2); font-size: .72rem; }
+
+/* 手机横屏：矮屏幕压缩场景和顶栏 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar { position: static; padding: 4px 10px; gap: 8px; min-height: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .brand small, #rank { display: none; }
+  .brand { font-size: 1rem; }
+  .clock { width: auto; font-size: .9rem; }
+  .clock #date { width: auto; max-width: 9em; }
+  .clock .time { font-size: 1.05rem; }
+  .speed button { padding: 2px 7px; min-width: 2.2em; }
+  .speed [data-action="toggle"] { width: 4.8em; }
+  .stats { font-size: .78rem; gap: 8px; flex-wrap: nowrap; }
+  .stats #funds, .stats #acc7 { min-width: 0; }
+  .layout { padding: 6px; gap: 6px; }
+  .scene-wrap { height: 84px; }
+  .nowcast { font-size: .75rem; bottom: 4px; left: 6px; }
+  .reveal { top: 40px; right: 8px; }
+  .reveal-card { min-width: 220px; padding: 6px 10px; font-size: .78rem; }
+  .big-p { font-size: 1.4rem; }
+  .tabs { position: sticky; top: 0; z-index: 4; background: var(--bg); padding-top: 2px; }
+  .card { padding: 8px 10px; margin-bottom: 8px; }
+}

@@ -5,7 +5,7 @@
   const SAVE_KEY = 'shouyunren.save.v1';
 
   let state = null, world = null;
-  let lastT = 0, renderKey = '', balloonAt = 0, helpOpen = false;
+  let lastT = 0, renderKey = '', balloonAt = 0, helpOpen = false, seenResults = -1;
 
   function start(s) {
     state = s;
@@ -15,6 +15,7 @@
     CK.scene.build(document.getElementById('scene'));
     UI.ui.draft = null;
     renderKey = '';
+    seenResults = -1;
     renderAll(true);
   }
 
@@ -42,6 +43,8 @@
 
   function renderAll(force) {
     UI.renderTop(state);
+    if (seenResults < 0) seenResults = state.results.length;
+    if (state.results.length > seenResults) { seenResults = state.results.length; UI.showReveal(state.results[seenResults - 1]); }
     const key = [state.day, G.CHECKPOINTS.findIndex((c) => c > state.minute), G.phaseIdx(state.minute), state.modals.length, state.messages.length, UI.ui.tab].join('|');
     if (force || key !== renderKey) {
       if (UI.renderTab(state, world)) renderKey = key;
@@ -75,7 +78,22 @@
     return result;
   }
 
+  function onMapClick(e) {
+    const svg = e.target.closest('svg.wxmap');
+    if (!svg || !state.map) return false;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    if (!state.mapNotes || state.mapNotes.H !== state.map.H) state.mapNotes = { H: state.map.H, items: [] };
+    if (state.mapNotes.items.length >= 20) state.mapNotes.items.shift();
+    state.mapNotes.items.push({ x: Math.round(p.x), y: Math.round(p.y), k: UI.ui.mapTool || 'circle' });
+    renderAll(true);
+    return true;
+  }
+
   function onClick(e) {
+    if (e.target.closest('#reveal')) { document.getElementById('reveal').hidden = true; return; }
+    if (onMapClick(e)) return;
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const a = b.dataset.action;
@@ -96,6 +114,8 @@
       }
       case 'assist': act(G.assistJudgment(state, world)); break;
       case 'zhou': act(G.askZhou(state, world)); break;
+      case 'mapTool': UI.ui.mapTool = b.dataset.v; renderAll(true); break;
+      case 'mapClear': state.mapNotes = null; renderAll(true); break;
       case 'adoptRef': {
         const rf = state.reference;
         Object.assign(d, { phenomenon: rf.phenomenon, tmax: rf.tmax, tmin: rf.tmin, wind: rf.wind, hazards: rf.hazards.slice() });

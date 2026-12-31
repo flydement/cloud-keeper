@@ -63,3 +63,12 @@ test('经营型机器人整年：建设、招人、事件都能跑通', () => {
     assert.ok(state.rank >= 2);
   }
 });
+
+test('客户台词有多条，且每家每类至少 3 条', () => {
+  CK.config.CLIENTS.forEach((c) => {
+    ['hit', 'miss'].forEach((k) => assert.ok(Array.isArray(c.lines[k]) && c.lines[k].length >= 3, c.id + ' ' + k));
+  });
+  const { state } = playBot(42, 60);
+  const lines = new Set(state.messages.filter((m) => m.kind === 'client').map((m) => m.text));
+  assert.ok(lines.size >= 4);
+});

@@ -142,14 +142,24 @@
     if (state.upgrades.satellite) s += satelliteLayer(snap);
     if (state.upgrades.radar) s += radarLayer(snap);
     snap.items.forEach((it) => { s += drawSystem(it); });
-    s += '<circle cx="' + snap.station.x + '" cy="' + snap.station.y + '" r="5" class="stn"/><text x="' + (snap.station.x + 8) + '" y="' + (snap.station.y - 8) + '" class="stn-t">望海岭 ' + snap.stationP + '</text>';
+    s += '<circle cx="' + snap.station.x + '" cy="' + snap.station.y + '" r="5" class="stn"/><text x="' + (snap.station.x - 8) + '" y="' + (snap.station.y + 20) + '" text-anchor="end" class="stn-t">望海岭 ' + snap.stationP + '</text>';
     const L = 24 * M.pxPerHour;
     s += '<g transform="translate(20 ' + (M.h - 24) + ')"><line x1="0" y1="0" x2="' + L + '" y2="0" class="scale"/><line x1="0" y1="-4" x2="0" y2="4" class="scale"/><line x1="' + L + '" y1="-4" x2="' + L + '" y2="4" class="scale"/><text x="' + (L / 2) + '" y="-6" text-anchor="middle" class="lbl">系统约 24 小时移动距离</text></g>';
+    const notes = state.mapNotes && state.mapNotes.H === state.map.H ? state.mapNotes.items : [];
+    notes.forEach((n) => {
+      if (n.k === 'circle') s += '<ellipse cx="' + n.x + '" cy="' + n.y + '" rx="34" ry="26" class="pencil"/>';
+      else if (n.k === 'cross') s += '<path d="M' + (n.x - 9) + ' ' + (n.y - 9) + ' L' + (n.x + 9) + ' ' + (n.y + 9) + ' M' + (n.x + 9) + ' ' + (n.y - 9) + ' L' + (n.x - 9) + ' ' + (n.y + 9) + '" class="pencil"/>';
+      else s += '<text x="' + n.x + '" y="' + n.y + '" class="pencil-t" text-anchor="middle">' + esc(n.k) + '</text>';
+    });
     s += '</svg>';
     const hh = (state.map.H % 24 + 24) % 24;
     const fresh = state.lastBalloonH >= state.map.H - 13;
+    const tool = ui.mapTool || 'circle';
+    const tools = [['circle', '○ 圈注'], ['cross', '✕ 标记'], ['雨?', '写“雨?”'], ['霜?', '写“霜?”'], ['风!', '写“风!”']];
+    const bar = '<div class="row maptools"><span class="muted">分析板：点图上做铅笔标注</span>' + tools.map((t) => '<button class="chip ' + (tool === t[0] ? 'on' : '') + '" data-action="mapTool" data-v="' + t[0] + '">' + t[1] + '</button>').join('') +
+      (notes.length ? '<button class="ghost" data-action="mapClear">擦掉</button>' : '') + '</div>';
     return '<div class="card"><div class="card-h"><b>' + U.dateLabel(Math.floor(state.map.H / 24)) + ' ' + String(hh).padStart(2, '0') + ':00 地面天气图</b><span>视野 ' + state.map.horizon + ' 小时' + (fresh ? ' · 含探空数据' : ' · 放球可延伸到 48 小时') + '</span></div>' + s +
-      '<div class="legend">' + (state.upgrades.satellite ? '<span><i class="lg-sat">☁</i>卫星云图</span>' : '') + (state.upgrades.radar ? '<span><i class="lg-radar">◉</i>雷达回波（绿/黄/红 = 弱/中/强）</span>' : '') + '<span><i class="lg-low">低</i>低压：气压低、湿度大，靠近时多云雨</span><span><i class="lg-high">高</i>高压：晴好少风，春秋夜里易降温</span><span><i class="lg-cf">▲</i>冷锋：过境时风雨，之后转北风、降温</span><span><i class="lg-ty">୭</i>台风</span><span>虚线：远处系统，位置和强度不确定</span><span>箭头：移动方向</span></div></div>';
+      bar + '<div class="legend">' + (state.upgrades.satellite ? '<span><i class="lg-sat">☁</i>卫星云图</span>' : '') + (state.upgrades.radar ? '<span><i class="lg-radar">◉</i>雷达回波（绿/黄/红 = 弱/中/强）</span>' : '') + '<span><i class="lg-low">低</i>低压：气压低、湿度大，靠近时多云雨</span><span><i class="lg-high">高</i>高压：晴好少风，春秋夜里易降温</span><span><i class="lg-cf">▲</i>冷锋：过境时风雨，之后转北风、降温</span><span><i class="lg-ty">୭</i>台风</span><span>虚线：远处系统，位置和强度不确定</span><span>箭头：移动方向</span></div></div>';
   }
 
   function frontPoints(it, n) {
@@ -413,6 +423,15 @@
     if (state.results.length >= 2) html += sparkline(state.results.slice(-30).map((r) => Math.round(r.score.acc * 100)), '每日准确率 %');
     html += '<table class="vals hist"><tr><th>日期</th><th>预报</th><th>实况</th><th>降水</th><th>得分</th></tr>' + res.map((r) =>
       '<tr><td>' + U.dateLabel(r.day) + '</td><td>' + (r.card ? esc(G.describeCard(r.card)) : '未发布') + '</td><td>' + r.actual.phenomenon + ' ' + r.actual.tmin + '～' + r.actual.tmax + '℃ ' + C.WIND_BUCKETS[r.actual.wind] + (r.actual.hazards.length ? ' ⚠' + r.actual.hazards.map(hz).join('、') : '') + '</td><td>' + r.actual.rain + '</td><td class="' + (r.score.acc >= 0.7 ? 'good' : r.score.acc < 0.4 ? 'bad' : '') + '">' + pct(r.score.acc) + '</td></tr>').join('') + '</table></div>';
+    const months = {};
+    state.results.forEach((r) => { const m = U.monthIndex(r.day); (months[m] = months[m] || { n: 0, acc: 0, hit: 0, miss: 0 }); const o = months[m]; o.n++; o.acc += r.score.acc; r.score.hazards.forEach((h) => { if (h.grade === 'hit') o.hit++; if (h.grade === 'missed') o.miss++; }); });
+    const mk = Object.keys(months);
+    if (mk.length) {
+      html += '<div class="card"><div class="card-h"><b>月度准确率</b></div><div class="mbars">' + mk.map((m) => {
+        const o = months[m], a = o.acc / o.n;
+        return '<div class="mbar"><i style="height:' + Math.round(a * 100) + '%" class="' + (a >= 0.75 ? 'hi' : a < 0.5 ? 'lo' : '') + '"></i><b>' + pct(a) + '</b><span>' + U.calMonth(Number(m) * 30) + ' 月</span><em>预警 ' + o.hit + ' 中 · ' + o.miss + ' 漏</em></div>';
+      }).join('') + '</div></div>';
+    }
     if (state.weekReports.length) {
       html += '<div class="card"><div class="card-h"><b>县局周考核</b></div><table class="vals"><tr><th>周</th><th>完整率</th><th>读数准确</th><th>及时率</th><th>预报</th><th>综合</th></tr>' +
         state.weekReports.slice().reverse().map((w) => '<tr><td>第 ' + w.week + ' 周</td><td>' + pct(w.completeness) + '</td><td>' + pct(w.dataAcc) + '</td><td>' + pct(w.timeliness) + '</td><td>' + pct(w.forecastAcc) + '</td><td><b>' + pct(w.score) + '</b></td></tr>').join('') + '</table></div>';
@@ -469,6 +488,25 @@
     if (b) b.focus();
   }
 
+  /** 20:30 揭晓卡：不暂停游戏，几秒后自动收起 */
+  function showReveal(r) {
+    const box = document.getElementById('reveal');
+    if (!box || !r) return;
+    const g = { hit: ['准', 'good'], near: ['偏', 'mid'], miss: ['错', 'bad'] };
+    const row = (name, fc, act, grade) => '<tr><td>' + name + '</td><td>' + fc + '</td><td>' + act + '</td><td><i class="seal ' + g[grade][1] + '">' + g[grade][0] + '</i></td></tr>';
+    const c = r.card;
+    const p = Math.round(r.score.acc * 100);
+    const hz = r.score.hazards.map((x) => hz2(x.id) + { hit: ' 报对', missed: ' 漏报', false: ' 空报' }[x.grade]).join('、');
+    box.innerHTML = '<div class="reveal-card ' + (p >= 70 ? 'r-good' : p < 40 ? 'r-bad' : '') + '"><div class="reveal-h"><b>' + U.dateLabel(r.day) + ' 揭晓</b><span class="big-p">' + p + '<small>%</small></span></div>' +
+      '<table>' + row('现象', c ? c.phenomenon : '未发布', r.actual.phenomenon, r.score.ph) + row('气温', c ? c.tmin + '～' + c.tmax : '—', Math.round(r.actual.tmin) + '～' + Math.round(r.actual.tmax), r.score.temp) + row('风力', c ? C.WIND_BUCKETS[c.wind] : '—', C.WIND_BUCKETS[r.actual.wind], r.score.wind) + '</table>' +
+      (hz ? '<p>' + hz + '</p>' : '') + '</div>';
+    box.hidden = false;
+    box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+    clearTimeout(showReveal.t);
+    showReveal.t = setTimeout(() => { box.hidden = true; }, 7000);
+  }
+  function hz2(id) { return hz(id); }
+
   function renderHelp(open) {
     const box = document.getElementById('help');
     if (!open) { box.hidden = true; return; }
@@ -498,5 +536,5 @@
     setTimeout(() => n.remove(), 3600);
   }
 
-  CK.ui = { ui, renderTop, renderSide, renderTab, renderModal, renderHelp, toast, ensureDraft, esc };
+  CK.ui = { ui, renderTop, renderSide, renderTab, renderModal, renderHelp, showReveal, toast, ensureDraft, esc };
 })(globalThis.CK = globalThis.CK || {});
